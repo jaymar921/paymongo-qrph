@@ -9,25 +9,35 @@ function App() {
   const [error, setError] = useState("");
   const [status, setStatus] = useState("Ready to create a payment");
   const [paymentIntentId, setPaymentIntentId] = useState(null);
+  const [clientKey, setClientKey] = useState(null);
   const [showSuccess, setShowSuccess] = useState(false);
 
   useEffect(() => {
-    if (!paymentIntentId) return undefined;
+    if (!paymentIntentId || !clientKey) return undefined;
 
     const intervalId = window.setInterval(async () => {
       try {
         const response = await fetch(
-          `https://api.paymongo.com/v1/payment_intents/${paymentIntentId}`,
+          `https://api.paymongo.com/v1/payment_intents/${paymentIntentId}?client_key=${clientKey}`,
           {
             method: "GET",
             headers: {
               "Content-Type": "application/json",
-              Authorization: "Basic " + btoa(publicKey),
+              // Public key auth is only valid here because client_key is
+              // passed above — PayMongo uses it to scope the read to this
+              // specific intent instead of requiring the secret key.
+              Authorization: "Basic " + btoa(`${publicKey}:`),
             },
           },
         );
 
         const payload = await response.json();
+
+        if (!response.ok) {
+          console.error(payload?.errors?.[0]?.detail || payload);
+          return;
+        }
+
         const nextStatus = payload?.data?.attributes?.status;
 
         if (nextStatus) {
@@ -48,7 +58,7 @@ function App() {
     }, 5000);
 
     return () => window.clearInterval(intervalId);
-  }, [paymentIntentId]);
+  }, [paymentIntentId, clientKey]);
 
   const createPayment = async () => {
     if (!publicKey) {
@@ -69,12 +79,12 @@ function App() {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            Authorization: "Basic " + btoa(publicKey),
+            Authorization: "Basic " + btoa(`${publicKey}:`),
           },
           body: JSON.stringify({
             data: {
               attributes: {
-                amount: 100,
+                amount: 1000,
                 currency: "PHP",
                 payment_method_allowed: ["qrph"],
                 description: "Order #1234",
@@ -94,9 +104,9 @@ function App() {
       }
 
       const intentId = intentPayload?.data?.id;
-      const clientKey = intentPayload?.data?.attributes?.client_key;
+      const intentClientKey = intentPayload?.data?.attributes?.client_key;
 
-      if (!intentId || !clientKey) {
+      if (!intentId || !intentClientKey) {
         throw new Error(
           "The payment intent did not return the needed details.",
         );
@@ -108,7 +118,7 @@ function App() {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            Authorization: "Basic " + btoa(publicKey),
+            Authorization: "Basic " + btoa(`${publicKey}:`),
           },
           body: JSON.stringify({
             data: {
@@ -141,13 +151,13 @@ function App() {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            Authorization: "Basic " + btoa(publicKey),
+            Authorization: "Basic " + btoa(`${publicKey}:`),
           },
           body: JSON.stringify({
             data: {
               attributes: {
                 payment_method: paymentMethodId,
-                client_key: clientKey,
+                client_key: intentClientKey,
               },
             },
           }),
@@ -172,6 +182,7 @@ function App() {
 
       setImage(imageUrl);
       setPaymentIntentId(intentId);
+      setClientKey(intentClientKey);
       setStatus("Waiting for payment confirmation");
     } catch (creationError) {
       setError(
@@ -189,6 +200,24 @@ function App() {
       <div className="hero-card">
         <div className="hero-copy">
           <p className="eyebrow">PayMongo QR Checkout</p>
+          <p>
+            Created by:{" "}
+            <a
+              className="text-blue-500"
+              href="https://jayharronabejar.vercel.app/"
+              target="_blank"
+            >
+              Jaymar921
+            </a>{" "}
+            | Source code:{" "}
+            <a
+              className="text-blue-400"
+              href="https://github.com/jaymar921/paymongo-qrph"
+              target="_blank"
+            >
+              paymongo-qrph
+            </a>
+          </p>
           <h1>Fast, friendly payments with a QR code.</h1>
           <p className="subtext">
             Start a test payment, scan the QR, and watch your order complete
@@ -206,7 +235,7 @@ function App() {
         <div className="summary-card">
           <div className="summary-row">
             <span>Amount</span>
-            <strong>PHP 1.00</strong>
+            <strong>PHP 10.00</strong>
           </div>
           <div className="summary-row">
             <span>Method</span>
