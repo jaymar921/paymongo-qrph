@@ -84,10 +84,10 @@ function App() {
           body: JSON.stringify({
             data: {
               attributes: {
-                amount: 1000,
+                amount: 500,
                 currency: "PHP",
                 payment_method_allowed: ["qrph"],
-                description: "Order #1234",
+                description: "Jaymar-paymongo-qrph",
               },
             },
           }),
@@ -235,7 +235,7 @@ function App() {
         <div className="summary-card">
           <div className="summary-row">
             <span>Amount</span>
-            <strong>PHP 10.00</strong>
+            <strong>PHP 5.00</strong>
           </div>
           <div className="summary-row">
             <span>Method</span>
